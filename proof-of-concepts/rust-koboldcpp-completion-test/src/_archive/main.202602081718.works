@@ -1,0 +1,107 @@
+use serde::Deserialize;
+use serde_json::json;
+
+// ======================================================
+// TRAITS (Interfaces)
+// ======================================================
+
+trait ModelRequest {
+    fn to_json(&self) -> serde_json::Value;
+}
+
+trait ModelResponse {
+    fn first_text(&self) -> Option<&str>;
+}
+
+// ======================================================
+// REQUEST STRUCT + IMPLEMENTATION
+// ======================================================
+
+struct GenerateRequest {
+    pub prompt: String,
+    pub max_length: u32,
+}
+
+impl GenerateRequest {
+    pub fn new(prompt: &str, max_length: u32) -> Self {
+        Self {
+            prompt: prompt.to_string(),
+            max_length,
+        }
+    }
+}
+
+impl ModelRequest for GenerateRequest {
+    fn to_json(&self) -> serde_json::Value {
+        json!({
+            "prompt": self.prompt,
+            "max_length": self.max_length
+        })
+    }
+}
+
+// ======================================================
+// RESPONSE STRUCT + IMPLEMENTATION
+// ======================================================
+
+#[derive(Debug, Deserialize)]
+struct GenerateResult {
+    text: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct GenerateResponse {
+    results: Vec<GenerateResult>,
+}
+
+impl GenerateResponse {
+    pub fn from_raw(raw: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(raw)
+    }
+}
+
+impl ModelResponse for GenerateResponse {
+    fn first_text(&self) -> Option<&str> {
+        self.results.first().map(|r| r.text.as_str())
+    }
+}
+
+// ======================================================
+// MAIN PROGRAM
+// ======================================================
+
+fn main() {
+    let url = "http://host.containers.internal:20001/api/v1/generate";
+
+    let req = GenerateRequest::new("Say hello from KoboldCpp.", 50);
+
+    let response = minreq::post(url)
+    .with_json(&req.to_json())
+    .unwrap()
+    .send();
+
+    match response {
+        Ok(resp) => {
+            let raw = resp.as_str().unwrap().to_string();
+
+            println!("RAW JSON RESPONSE:\n{raw}\n");
+
+            match GenerateResponse::from_raw(&raw) {
+                Ok(parsed) => {
+                    println!("PROMPT:\n{}\n", req.prompt);
+
+                    match parsed.first_text() {
+                        Some(text) => println!("MODEL RESPONSE:\n{text}\n"),
+                        None => println!("No text found in response."),
+                    }
+                }
+                Err(err) => {
+                    println!("Failed to parse JSON: {err}");
+                }
+            }
+        }
+        Err(err) => {
+            eprintln!("Request failed: {err}");
+        }
+    }
+}

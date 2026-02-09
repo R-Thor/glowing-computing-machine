@@ -1,0 +1,20 @@
+# Rust build artifacts
+target/
+
+# Rustfmt backup files
+**/*.rs.bk
+
+# Strict .bak extension ignore (case-insensitive)
+*.[Bb][Aa][Kk]
+
+# Ignore Cargo.lock for PoC-style repos
+Cargo.lock
+
+# Editor / IDE artifacts
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Logs
+*.log

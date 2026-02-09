@@ -1,0 +1,54 @@
+use serde_json::json;
+
+fn main() {
+    // let url = "http://localhost:20001/api/v1/generate";
+    let url = "http://host.containers.internal:20001/api/v1/generate";
+
+    let request_body = json!({
+        "prompt": "Say hello from KoboldCpp.",
+        "max_length": 50
+    });
+
+    // ============================================================
+    // Attempt 1: ureq (Debian stripped version)
+    // ------------------------------------------------------------
+    // let response = ureq::post(url)
+    //     .send_json(request_body);
+    //
+    // Result:
+    // - send_json() missing
+    // - header() missing
+    // - into_string() missing
+    // - into_reader() missing
+    // Debian ships a minimal ureq build → unusable for our needs.
+    // ============================================================
+
+    // ============================================================
+    // Attempt 2: minreq with wrong feature
+    // ------------------------------------------------------------
+    // minreq = { version = "2", features = ["json"] }
+    //
+    // Result:
+    // - Cargo error: feature does not exist
+    // ============================================================
+
+    // ============================================================
+    // Attempt 3: minreq with correct feature
+    // ------------------------------------------------------------
+    // This is the working path.
+    // ============================================================
+
+    let response = minreq::post(url)
+    .with_json(&request_body)
+    .unwrap()
+    .send();
+
+    match response {
+        Ok(resp) => {
+            println!("KoboldCpp response:\n{}", resp.as_str().unwrap());
+        }
+        Err(err) => {
+            eprintln!("Request failed: {err}");
+        }
+    }
+}

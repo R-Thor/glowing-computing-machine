@@ -1,0 +1,83 @@
+use serde::Deserialize;
+use serde_json::json;
+
+// -------------------------
+// REQUEST CLASS
+// -------------------------
+struct GenerateRequest {
+    pub prompt: String,
+    pub max_length: u32,
+}
+
+impl GenerateRequest {
+    pub fn to_json(&self) -> serde_json::Value {
+        json!({
+            "prompt": self.prompt,
+            "max_length": self.max_length
+        })
+    }
+}
+
+// -------------------------
+// RESPONSE CLASS
+// -------------------------
+#[derive(Debug, Deserialize)]
+struct GenerateResult {
+    text: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct GenerateResponse {
+    results: Vec<GenerateResult>,
+}
+
+impl GenerateResponse {
+    pub fn first_text(&self) -> Option<&str> {
+        self.results.first().map(|r| r.text.as_str())
+    }
+}
+
+// -------------------------
+// MAIN PROGRAM
+// -------------------------
+fn main() {
+    let url = "http://host.containers.internal:20001/api/v1/generate";
+
+    // Build request object
+    let req = GenerateRequest {
+        prompt: "Say hello from KoboldCpp.".to_string(),
+        max_length: 50,
+    };
+
+    // Send request
+    let response = minreq::post(url)
+    .with_json(&req.to_json())
+    .unwrap()
+    .send();
+
+    match response {
+        Ok(resp) => {
+            let raw = resp.as_str().unwrap().to_string();
+
+            println!("RAW JSON RESPONSE:\n{raw}\n");
+
+            // Parse JSON into response class
+            match serde_json::from_str::<GenerateResponse>(&raw) {
+                Ok(parsed) => {
+                    println!("PROMPT:\n{}\n", req.prompt);
+
+                    match parsed.first_text() {
+                        Some(text) => println!("MODEL RESPONSE:\n{text}\n"),
+                        None => println!("No text found in response."),
+                    }
+                }
+                Err(err) => {
+                    println!("Failed to parse JSON: {err}");
+                }
+            }
+        }
+        Err(err) => {
+            eprintln!("Request failed: {err}");
+        }
+    }
+}
